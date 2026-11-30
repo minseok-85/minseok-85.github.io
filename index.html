@@ -337,10 +337,10 @@
   <!-- ===================== MAIN ===================== -->
   <div class="main">
     <nav class="topnav">
-      <a class="nav-item active" href="#" onclick="showTab('home',this);return false;">Home</a>
-      <a class="nav-item" href="#" onclick="showTab('publications',this);return false;">Publications</a>
-      <a class="nav-item" href="#" onclick="showTab('projects',this);return false;">Projects</a>
-      <a class="nav-item" href="#" onclick="showTab('cv',this);return false;">CV</a>
+      <a class="nav-item active" href="#home" data-tab="home" onclick="showTab('home');return false;">Home</a>
+      <a class="nav-item" href="#publications" data-tab="publications" onclick="showTab('publications');return false;">Publications</a>
+      <a class="nav-item" href="#projects" data-tab="projects" onclick="showTab('projects');return false;">Projects</a>
+      <a class="nav-item" href="#cv" data-tab="cv" onclick="showTab('cv');return false;">CV</a>
     </nav>
 
     <div class="content">
@@ -875,7 +875,7 @@ const projects = {
   }
 };
 
-function openModal(id) {
+function openModal(id, push = true) {
   const p = projects[id];
   let media = '';
   if (p.media) {
@@ -903,22 +903,59 @@ function openModal(id) {
   document.getElementById('modalContent').scrollTop = 0;
   document.getElementById('modalOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
+  if (push) safePush({ tab: currentTab, modal: id }, '#' + currentTab);
 }
-function closeModal() {
+function hideModal() {
   document.getElementById('modalOverlay').classList.remove('open');
   document.body.style.overflow = '';
+  document.getElementById('modalContent').innerHTML = '';
+}
+function closeModal() {
+  let st = null;
+  try { st = history.state; } catch (e) {}
+  if (st && st.modal) history.back();  // popstate hides it
+  else hideModal();
 }
 function closeModalOutside(e) {
   if (e.target === document.getElementById('modalOverlay')) closeModal();
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('modalOverlay').classList.contains('open')) closeModal();
+});
 
-function showTab(name, el) {
+/* ---------- Tabs + browser history ---------- */
+// Safe wrappers: some preview sandboxes block the History API
+function safePush(state, url) { try { history.pushState(state, '', url); } catch (e) {} }
+function safeReplace(state, url) { try { history.replaceState(state, '', url); } catch (e) {} }
+const TABS = ['home', 'publications', 'projects', 'cv'];
+let currentTab = 'home';
+
+function renderTab(name) {
+  if (!TABS.includes(name)) name = 'home';
+  currentTab = name;
   document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === name));
   document.getElementById('tab-' + name).classList.add('active');
-  if (el) el.classList.add('active');
 }
+function showTab(name) {
+  if (name === currentTab) return;
+  renderTab(name);
+  safePush({ tab: name }, '#' + name);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', e => {
+  const st = e.state || { tab: location.hash.slice(1) || 'home' };
+  renderTab(st.tab);
+  if (st.modal) openModal(st.modal, false);
+  else hideModal();
+});
+
+// Initial load: open the tab in the URL (e.g. .../#projects)
+(function () {
+  const start = location.hash.slice(1);
+  renderTab(TABS.includes(start) ? start : 'home');
+  safeReplace({ tab: currentTab }, '#' + currentTab);
+})();
 </script>
 </body>
 </html>
